@@ -53,10 +53,10 @@ The three agents and dashboard are planned. This repository tracks the implement
 | 10 · Dashboard | Angular, TypeScript, reactive forms, RxJS, Apache ECharts | Submit experiments, poll until completion, compare equity and drawdown, and inspect citations, rejected decisions and fills. |
 | 11–12 · Runtime | Docker, Amazon ECR, ECS Fargate, RDS PostgreSQL | Package the API and worker separately, deploy immutable images and keep durable state outside containers. |
 | 12 · Web and archive | CloudFront, private S3 origins, CloudFormation | Serve Angular assets separately from research artefacts. Archive manifests, model responses and evaluation reports under the run ID. |
-| 4 · Cache lab | Redis, Spring Data Redis, Lettuce | Test whether caching completed summaries reduces dashboard latency and PostgreSQL load. |
+| 4 · Dashboard cache | Redis, Spring Data Redis, Lettuce | Test whether caching completed summaries reduces dashboard latency and PostgreSQL load. |
 | 3–4 · Streaming | Apache Kafka (KRaft), Spring Kafka, aiokafka, Kafka Streams, Avro, Apicurio Registry, AsyncAPI | Rebuild analytics and audit views from committed events without repeating work or posting fills. |
 
-Kafka and Redis are core local labs before AWS; MSK and ElastiCache remain optional managed-service experiments. Follow the [ordered milestones and course mapping](ROADMAP.md#ordered-implementation-and-learning-milestones).
+Implement Kafka and Redis locally before evaluating Amazon MSK and ElastiCache. See the [implementation milestones](ROADMAP.md#implementation-milestones) for acceptance criteria.
 
 Keep model selection configurable. Compare candidate chat and embedding models on the same dated queries, latency and cost. Record the model ID, prompt version and embedding version with each run. Re-index documents when changing embedding spaces.
 
