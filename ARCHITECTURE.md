@@ -1,6 +1,6 @@
 # Architecture
 
-The [roadmap](ROADMAP.md) gives the build order. Today the Python replay runs locally. The diagrams describe the target system. Kafka and Redis are required local learning milestones; managed services and dashed SQS comparison paths are optional deployment experiments.
+The [roadmap](ROADMAP.md) gives the build order. Today the Python replay runs locally. The diagrams describe the target system. The local stack uses Kafka for event replay and Redis for caching. Managed services and the dashed SQS paths are optional deployment choices.
 
 ## Research runtime
 
@@ -65,7 +65,7 @@ The SQS relay and Kafka publisher track delivery independently. Only the results
 - Avro schemas with Apicurio Registry and compatibility checks; document channels and payloads in AsyncAPI. Kafka Streams builds windowed read-only aggregations. Test with Testcontainers, duplicate delivery, lag, restart, and dead-letter/replay fixtures.
 - Publish committed domain facts via a transactional outbox; compare polling with Debezium CDC. Deduplicate database side effects; never assume transport-level exactly-once protects external side effects.
 - Redis via Lettuce uses cache-aside and TTL; test cache outage and tenant/access-scope isolation. Redis never holds the authoritative ledger or risk state.
-- Compare RabbitMQ routing/acknowledgements and SQS Standard visibility/retries in isolated labs. Evaluate MSK and ElastiCache only after local measurements and separate cost approval.
+- Compare RabbitMQ routing/acknowledgements and SQS Standard visibility/retries in isolated integration tests. Evaluate MSK and ElastiCache only after local measurements and separate cost approval.
 
 ## Software factory and delivery
 
