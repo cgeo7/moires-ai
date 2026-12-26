@@ -1,6 +1,6 @@
 # Architecture
 
-The [roadmap](ROADMAP.md) gives the build order. Today the Python replay runs locally. The diagrams describe the target system. The local stack uses Kafka for event replay and Redis for caching. Managed services and the dashed SQS paths are optional deployment choices.
+The [roadmap](ROADMAP.md) gives the build order. Today the Python replay runs locally. The diagrams describe the target system. The local stack uses Kafka for event replay, Redis for caching and Kubernetes for container orchestration. Managed services and the dashed SQS paths are optional deployment choices.
 
 ## Research runtime
 
@@ -29,7 +29,7 @@ flowchart TD
 
 **Application boundary.** Use a modular Java 25 LTS application with a compatible stable Spring Boot / Spring AI release pair. Pin compatible patch versions through Maven and the Spring AI BOM. Set the Maven compiler release, CI toolchain and container runtime to 25. Keep preview features disabled. Spring MVC and Bean Validation enforce the OpenAPI contract. Flyway manages the schema and Spring JDBC owns transactions. RDS hosts PostgreSQL in AWS.
 
-**Research boundary.** Python 3.12 uses pandas and NumPy for time series and Decimal for money. The first adapter exchanges versioned JSON validated by Jackson-backed Java DTOs and Pydantic models against shared fixtures. The API and worker run as separate containers on ECS Fargate. Angular uses reactive forms for inputs, RxJS for status polling and ECharts for comparisons.
+**Research boundary.** Python 3.12 uses pandas and NumPy for time series and Decimal for money. The first adapter exchanges versioned JSON validated by Jackson-backed Java DTOs and Pydantic models against shared fixtures. The API and worker run as separate containers on local kind and the selected AWS runtime (EKS or ECS Fargate). Angular uses reactive forms for inputs, RxJS for status polling and ECharts for comparisons.
 
 ## Work queues and event streams
 
@@ -87,7 +87,49 @@ flowchart TD
     Sandbox --> Monitor["CloudWatch · OpenTelemetry · Micrometer"]
 ```
 
-The factory generates starter code, tests and report templates using versioned YAML/JSON Schema and Jinja2, with Java/Maven, Python and Angular templates plus reusable workflows. Backstage Software Templates is a later platform-engineering comparison. Reviewers verify expected outcomes independently. CI uses recorded model responses. Nightly jobs run broader research evaluations and k6 load tests. Release jobs promote the tested image digests and web assets. See the [pipeline checks](README.md#delivery-pipelines) for evidence and rollback requirements.
+The factory generates starter code, tests and report templates using versioned YAML/JSON Schema and Jinja2, with Java/Maven, Python and Angular templates plus reusable workflows. Backstage Software Templates is a later platform-engineering comparison. Reviewers verify expected outcomes independently. CI uses recorded model responses. Nightly jobs run broader research evaluations and k6 load tests. Release jobs promote tested image digests and web assets. For Kubernetes, use a reviewed GitOps configuration change and Argo CD reconciliation. See the [pipeline checks](README.md#delivery-pipelines) for evidence and rollback requirements.
+
+## Kubernetes deployment and GitOps
+
+Stage 8A packages the API and Python worker as separately deployable, immutable containers on a local kind cluster. Docker Compose remains the fast development fallback. Stage 9 adds Helm, Kustomize and Argo CD; stage 11 adds observability, policy and workload scaling. Stage 12 evaluates Amazon EKS against ECS Fargate and deploys only the selected sandbox runtime.
+
+```mermaid
+flowchart TD
+    CI["GitHub Actions · test, scan, SBOM"] --> Registry["OCI registry / ECR · immutable digests"]
+    CI --> PR["Reviewed environment Git change"]
+    PR --> Argo["Argo CD · Helm charts / Kustomize overlays"]
+    subgraph K8s["Local kind / Amazon EKS"]
+        Argo --> API["Spring Boot API Deployment + Service"]
+        Argo --> Worker["Python workers Deployment / Jobs"]
+        Argo --> Store["Local PostgreSQL pgvector + Redis"]
+        Argo --> Operator["Strimzi operator + Kafka KRaft"]
+        Operator --> Kafka["Kafka topics"]
+        API --> Store
+        API --> Kafka
+        Kafka --> Worker
+        KEDA["KEDA · Kafka lag"] -->|Scale consumer replicas| Worker
+        Kafka --> KEDA
+        API --> OTel["OpenTelemetry Collector"]
+        Worker --> OTel
+        OTel --> Prom["Prometheus metrics"]
+        Prom --> Grafana["Grafana dashboards"]
+    end
+    Registry --> API
+    Registry --> Worker
+    UI["Angular via private S3 and CloudFront"] -->|HTTPS via load balancer / ingress| API
+    API -.-> RDS["AWS RDS pgvector · authoritative state"]
+    API -.-> Cache["Optional ElastiCache"]
+    API -.-> MSK["Optional MSK instead of Strimzi"]
+    MSK -.-> Worker
+    MSK -.-> KEDA
+```
+
+- **Kubernetes resources:** namespaces, Deployments, Services, Jobs, ConfigMaps, Secrets references, startup/readiness/liveness probes, resource requests/limits, service accounts/RBAC, default-deny network policies with explicit dependencies, PVCs for local state. Select a CNI supporting NetworkPolicy for enforcement tests. Run non-root containers and make shutdown graceful. No secrets in Git; AWS workloads use scoped IAM via EKS Pod Identity or an approved equivalent.
+- **Packaging and delivery:** Helm reusable application charts; Kustomize overlays for separate environment-specific manifest layers without competing ownership. GitHub Actions validates rendered manifests (Helm lint, kubeconform), builds and scans with Trivy, produces Syft SBOMs and publishes immutable digests. A reviewed Git change pins those digests; Argo CD reconciles desired state. Roll back by reverting Git and verify backward-compatible Flyway migrations. No direct production kubectl from PR workflows.
+- **Messaging:** Strimzi manages local Kafka clusters, topics and users; use PVCs, explicit retention and SASL/TLS where appropriate. KEDA scales stateless Kafka consumers using consumer-group lag; cap replicas against partitions and resource budget, preserve graceful offset commit and idempotent database writes. Compare MSK vs Strimzi for AWS; never operate both without a justified experiment.
+- **Observability:** Spring Micrometer and OpenTelemetry SDK/Collector propagate trace context across API/Kafka/worker; Prometheus scrapes metrics; Grafana dashboards show latency, consumer lag, retries, model cost and pod health. CloudWatch is the AWS integration. Track traces/logs separately; use an approved trace backend if deployed.
+- **Verification:** disposable kind cluster, Helm/Kustomize rendering, Testcontainers external dependencies, Playwright smoke/E2E, k6 burst test; kill and restart a consumer, scale under lag, simulate Redis outage, assert no duplicate paper fills, and demonstrate Argo CD drift reconciliation and rollback. Validate network policy under a supporting CNI.
+- **AWS boundary:** EKS node groups, ingress/ALB, IAM, private networking, ECR and CloudFormation (Terraform comparison optional); RDS remains authoritative, MSK and ElastiCache are optional managed replacements. Compare operational load and estimated costs against ECS Fargate. Provision only after approval and teardown planning.
 
 ## One research run
 
@@ -102,4 +144,4 @@ The factory generates starter code, tests and report templates using versioned Y
 
 Compare baseline, history-only and history-plus-retrieval runs on identical time splits. Purge training labels overlapping the test horizon. Track calibration, drawdown, turnover, model latency and cost alongside returns. Preserve unsuccessful trials.
 
-For AWS, serve Angular through CloudFront backed by private S3, run the API and Python worker on ECS Fargate, and use RDS PostgreSQL with pgvector. The initial CloudFormation template covers only the research archive. Future deployment requires a reviewed change set, scoped OIDC role, budget alarms and a teardown procedure. Keep CI independent of cloud and model credentials.
+For AWS, serve Angular through CloudFront backed by private S3, run the API and Python worker on Amazon EKS or ECS Fargate after an explicit runtime decision, and use RDS PostgreSQL with pgvector. The initial CloudFormation template covers only the research archive. Future deployment requires a reviewed change set, scoped OIDC role, budget alarms and a teardown procedure. Keep CI independent of cloud and model credentials.
