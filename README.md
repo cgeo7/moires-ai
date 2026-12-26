@@ -27,7 +27,7 @@ The replay uses synthetic prices and decimal arithmetic. No model, account, netw
 
 ## Project map
 
-- [Architecture](ARCHITECTURE.md) covers the Java 21 / Spring Boot orchestration layer, Spring AI tool boundaries, Python analytics, Angular dashboard and AWS design.
+- [Architecture](ARCHITECTURE.md) covers the Java 25 / Spring Boot orchestration layer, Spring AI tool boundaries, Python analytics, Angular dashboard and AWS design.
 - [Roadmap](ROADMAP.md) defines milestones and acceptance tests.
 - [Replay](replay.py) and [tests](test_replay.py) establish a deterministic baseline before adding AI.
 - [CloudFormation](research-bucket.yaml) describes private AWS storage for experiment artefacts. CI validates the template without deploying it.
@@ -43,14 +43,20 @@ The three agents and dashboard are planned. This repository tracks the implement
 | Stage | Technology | Job in Moires AI |
 | --- | --- | --- |
 | 1 · Lachesis | Python, pandas, NumPy, Decimal | Align UTC candles, calculate rolling features and evaluate walk-forward splits. Keep fees, cash and fills in decimal arithmetic. |
-| 2 · Research API | Java 21, Spring Boot, Spring MVC, Bean Validation, Maven | Accept runs, validate horizons and costs, coordinate the three specialists and expose status through REST. Start with one modular application. |
+| 1B · Software factory | YAML, JSON Schema, Python, Jinja2 | Generate strategy modules, fixtures, tests and reports for review. |
+| 2A · Research API | Java 25 LTS, Spring Boot 4.2.x, Spring MVC, Bean Validation, Maven | Accept runs, validate horizons and costs, coordinate the three specialists and expose status through REST. Start with one modular application. |
 | 2 · Storage | PostgreSQL, Flyway, Spring JDBC | Version the schema and persist input manifests, runs, decisions and paper fills. Enforce uniqueness in the database. |
 | 2 · Contracts | OpenAPI, JSON Schema, Jackson, Pydantic | Generate the TypeScript API client from OpenAPI. Validate versioned Java/Python messages against shared JSON examples in both builds. |
-| 3 · Clotho | Spring AI, embeddings, PostgreSQL with pgvector | Index dated evidence, restrict retrieval by availability and rank eligible passages by similarity. Return cited claims or an abstention. |
+| 2B · Messaging | SQS Standard, transactional outbox, boto3, AWS SDK for Java | Queue backtests, retry interrupted work and isolate failed messages. |
+| 3 · Clotho | Spring AI 2.1.x, embeddings, PostgreSQL with pgvector | Index dated evidence, restrict retrieval by availability and rank eligible passages by similarity. Return cited claims or an abstention. |
 | 4 · Atropos | Spring AI, Python statistics, Java risk rules | Combine history and evidence into return quantiles. Python scores forecasts. Java rejects invalid distributions and enforces exposure limits before simulation. |
 | 5 · Dashboard | Angular, TypeScript, reactive forms, RxJS, Apache ECharts | Submit experiments, poll until completion, compare equity and drawdown, and inspect citations, rejected decisions and fills. |
 | 6 · Runtime | Docker, Amazon ECR, ECS Fargate, RDS PostgreSQL | Package the API and worker separately, deploy immutable images and keep durable state outside containers. |
 | 6 · Web and archive | CloudFront, private S3 origins, CloudFormation | Serve Angular assets separately from research artefacts. Archive manifests, model responses and evaluation reports under the run ID. |
+| 7A · Optional cache | Redis, Spring Data Redis, Lettuce | Test whether caching completed summaries reduces dashboard latency and PostgreSQL load. |
+| 7B · Optional streaming | Apache Kafka, Spring for Apache Kafka | Rebuild analytics and audit views from committed events without repeating work or posting fills. |
+
+See the [adoption criteria](ROADMAP.md#optional-experiments-after-the-baseline) for Redis and Kafka. Both experiments follow the first AWS demo.
 
 Keep model selection configurable. Compare candidate chat and embedding models on the same dated queries, latency and cost. Record the model ID, prompt version and embedding version with each run. Re-index documents when changing embedding spaces.
 
@@ -118,3 +124,4 @@ Pin dependencies and action revisions. Give pull requests read-only permissions 
 Run the baseline, history-only and retrieval-assisted variants against identical time splits and transaction costs. Exclude training labels that overlap the test horizon. For Clotho, start with 30 dated queries and fail on any future evidence. Report citation accuracy and abstention rate separately. For Atropos, compare pinball loss and interval coverage against a zero-return forecast and historical quantiles.
 
 Propagate trace context across HTTP and SQS. Use Micrometer and OpenTelemetry for API latency, worker duration, retries and model usage. Keep run IDs in structured logs and traces, outside metric labels. Track queue age, dead letters, failed runs and cost per experiment in CloudWatch. Set AWS budget alerts before the first sandbox release.
+
