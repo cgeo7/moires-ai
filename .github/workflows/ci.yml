@@ -1,0 +1,23 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test paper trading
+        run: python -m unittest -v
+      - name: Replay synthetic prices
+        run: python replay.py
+      - name: Validate AWS CloudFormation
+        run: |
+          python -m pip install cfn-lint==1.31.1
+          cfn-lint research-bucket.yaml
