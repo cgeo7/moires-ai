@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+target/
+node_modules/
+dist/
+.angular/
+.idea/
+.env*
+.aws/
+*.pem
+*.key
+data/
